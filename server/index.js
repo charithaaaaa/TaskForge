@@ -7,7 +7,7 @@ require('dotenv').config();
 
 const app = express();
 const PORT = 5001;
-const JWT_SECRET = 'your_jwt_secret';
+const JWT_SECRET = 'your_jwt_secret_should_be_long_and_random';
 
 // --- Middleware ---
 app.use(cors());
@@ -73,6 +73,56 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
+app.get('/api/public-boards/:boardId', async (req, res) => {
+    try {
+      const { boardId } = req.params;
+      const board = await pool.query(
+        "SELECT * FROM boards WHERE id = $1 AND is_public = true",
+        [boardId]
+      );
+      if (board.rows.length === 0) {
+        return res.status(404).send("Public board not found.");
+      }
+      res.json(board.rows[0]);
+    } catch (err) {
+      console.error(err.message);
+      res.status(500).send("Server Error");
+    }
+});
+
+app.get('/api/public-boards/:boardId/lists', async (req, res) => {
+    try {
+      const { boardId } = req.params;
+      const board = await pool.query("SELECT is_public FROM boards WHERE id = $1", [boardId]);
+      if (board.rows.length === 0 || !board.rows[0].is_public) {
+        return res.status(403).send("This board is not public.");
+      }
+      const lists = await pool.query("SELECT * FROM lists WHERE board_id = $1 ORDER BY position", [boardId]);
+      res.json(lists.rows);
+    } catch (err) {
+      console.error(err.message);
+      res.status(500).send("Server Error");
+    }
+});
+
+app.get('/api/public-lists/:listId/cards', async (req, res) => {
+    try {
+      const { listId } = req.params;
+      const cards = await pool.query(
+        `SELECT c.* FROM cards c 
+         JOIN lists l ON c.list_id = l.id
+         JOIN boards b ON l.board_id = b.id
+         WHERE c.list_id = $1 AND b.is_public = true 
+         ORDER BY c.position`,
+        [listId]
+      );
+      res.json(cards.rows);
+    } catch (err) {
+      console.error(err.message);
+      res.status(500).send("Server Error");
+    }
+});
+
 // Protected Endpoints
 app.get('/api/profile', authenticateToken, async (req, res) => {
   try {
@@ -114,10 +164,10 @@ app.get('/api/boards/:boardId', authenticateToken, async (req, res) => {
 
 app.post('/api/boards', authenticateToken, async (req, res) => {
   try {
-    const { name } = req.body;
+    const { name, is_public } = req.body;
     const newBoard = await pool.query(
-      "INSERT INTO boards (name, user_id) VALUES ($1, $2) RETURNING *",
-      [name, req.user.id]
+      "INSERT INTO boards (name, user_id, is_public) VALUES ($1, $2, $3) RETURNING *",
+      [name, req.user.id, is_public || false]
     );
     res.json(newBoard.rows[0]);
   } catch (err) {
@@ -129,17 +179,14 @@ app.post('/api/boards', authenticateToken, async (req, res) => {
 app.put('/api/boards/:boardId', authenticateToken, async (req, res) => {
     try {
       const { boardId } = req.params;
-      const { name } = req.body;
-  
+      const { name, is_public } = req.body;
       const updatedBoard = await pool.query(
-        "UPDATE boards SET name = $1 WHERE id = $2 AND user_id = $3 RETURNING *",
-        [name, boardId, req.user.id]
+        "UPDATE boards SET name = $1, is_public = $2 WHERE id = $3 AND user_id = $4 RETURNING *",
+        [name, is_public, boardId, req.user.id]
       );
-  
       if (updatedBoard.rows.length === 0) {
         return res.status(404).send("Board not found or user not authorized.");
       }
-  
       res.json(updatedBoard.rows[0]);
     } catch (err) {
       console.error(err.message);
@@ -188,7 +235,7 @@ app.put('/api/boards/:boardId/update-order', authenticateToken, async (req, res)
 app.get('/api/boards/:boardId/lists', authenticateToken, async (req, res) => {
   try {
     const { boardId } = req.params;
-    const lists = await pool.query("SELECT * FROM lists WHERE board_id = $1", [boardId]);
+    const lists = await pool.query("SELECT * FROM lists WHERE board_id = $1 ORDER BY position", [boardId]);
     res.json(lists.rows);
   } catch (err) {
     console.error(err.message);
@@ -233,7 +280,7 @@ app.delete('/api/lists/:listId', authenticateToken, async (req, res) => {
 app.get('/api/lists/:listId/cards', authenticateToken, async (req, res) => {
     try {
         const { listId } = req.params;
-        const cards = await pool.query("SELECT * FROM cards WHERE list_id = $1", [listId]);
+        const cards = await pool.query("SELECT * FROM cards WHERE list_id = $1 ORDER BY position", [listId]);
         res.json(cards.rows);
     } catch (err) {
         console.error(err.message);

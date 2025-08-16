@@ -3,6 +3,7 @@ import { Routes, Route, useNavigate } from 'react-router-dom';
 import AuthPage from './pages/AuthPage';
 import DashboardPage from './pages/DashboardPage';
 import BoardPage from './pages/BoardPage';
+import PublicBoardPage from './pages/PublicBoardPage';
 import axios from 'axios';
 
 function App() {
@@ -32,7 +33,7 @@ function App() {
   };
 
   return (
-    <div>
+    <div className="bg-gray-50 min-h-screen">
       <h1 className="text-4xl font-bold text-center text-indigo-600 my-6">
         TaskForge
       </h1>
@@ -40,6 +41,7 @@ function App() {
         <Route path="/" element={<AuthPage setToken={handleLogin} />} />
         <Route path="/dashboard" element={<DashboardPage token={token} handleLogout={handleLogout} />} />
         <Route path="/board/:boardId" element={<BoardPage token={token} />} />
+        <Route path="/public/board/:boardId" element={<PublicBoardPage />} />
       </Routes>
     </div>
   );
