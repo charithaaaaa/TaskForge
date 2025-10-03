@@ -4,6 +4,7 @@ import AuthPage from './pages/AuthPage';
 import DashboardPage from './pages/DashboardPage';
 import BoardPage from './pages/BoardPage';
 import PublicBoardPage from './pages/PublicBoardPage';
+import ProfilePage from './pages/ProfilePage';
 import axios from 'axios';
 
 function App() {
@@ -42,6 +43,7 @@ function App() {
         <Route path="/dashboard" element={<DashboardPage token={token} handleLogout={handleLogout} />} />
         <Route path="/board/:boardId" element={<BoardPage token={token} />} />
         <Route path="/public/board/:boardId" element={<PublicBoardPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
       </Routes>
     </div>
   );
