@@ -124,15 +124,21 @@ app.get('/api/public-lists/:listId/cards', async (req, res) => {
 });
 
 // Protected Endpoints
-app.get('/api/profile', authenticateToken, async (req, res) => {
-  try {
-    const userProfile = await pool.query("SELECT id, email FROM users WHERE id = $1", [req.user.id]);
-    res.json(userProfile.rows[0]);
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).send("Server Error");
-  }
+app.get('/api/profile-stats', authenticateToken, async (req, res) => {
+    try {
+      const userEmailRes = await pool.query("SELECT email FROM users WHERE id = $1", [req.user.id]);
+      const boardCountRes = await pool.query("SELECT COUNT(*) FROM boards WHERE user_id = $1", [req.user.id]);
+      const profileData = {
+        email: userEmailRes.rows[0].email,
+        board_count: parseInt(boardCountRes.rows[0].count, 10)
+      };
+      res.json(profileData);
+    } catch (err) {
+      console.error(err.message);
+      res.status(500).send("Server Error");
+    }
 });
+
 
 // Boards API
 app.get('/api/boards', authenticateToken, async (req, res) => {
